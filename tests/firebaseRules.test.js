@@ -87,10 +87,14 @@ describe('Firestore 共用規則回歸', () => {
   });
 
   it('行政系統已登入使用者仍能建立行程', async () => {
-    const staffDb = testEnv.authenticatedContext('staff-1').firestore();
+    const staffDb = testEnv.authenticatedContext('staff-1', {
+      email: 'staff-1@mail2.smes.tyc.edu.tw',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' }
+    }).firestore();
     await assertSucceeds(setDoc(
       doc(staffDb, 'artifacts', 'default-app-id', 'public', 'data', 'school_events', 'event-1'),
-      { title: '測試行程' }
+      { title: '測試行程', authorId: 'staff-1' }
     ));
   });
 });
