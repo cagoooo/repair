@@ -6,11 +6,6 @@ service cloud.firestore {
     // 🔧 共用輔助函式
     // ============================
 
-    // 行政系統：認證檢查
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
     // 行政系統：以 Google 登入且信箱已驗證（匿名登入不算）
     function isStaffGoogle() {
       return request.auth != null
@@ -188,8 +183,8 @@ service cloud.firestore {
     match /artifacts/{appId}/public/data/{collection}/{docId} {
 
       // ── USERS ──
-      // 任何已認證用戶可讀取所有用戶資料
-      allow read: if isAuthenticated() && collection == 'users';
+      // 只有同仁可讀取名單
+      allow read: if isStaffMember() && collection == 'users';
 
       // 學校帳號可建立自己的文件；權限類欄位不可自填
       // Client schema: cagoooo/staff js/auth.js processGoogleLoginResult
@@ -208,7 +203,7 @@ service cloud.firestore {
         && docId == request.auth.uid
         && isStaffMember()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'department', 'jobTitle', 'name', 'password',
+          'department', 'jobTitle', 'name',
           'lineUserId', 'lineNotifyEnabled', 'lineConnectedAt'
         ]);
 
@@ -216,7 +211,7 @@ service cloud.firestore {
       allow create, update, delete: if collection == 'users' && isStaffAdmin();
 
       // ── SCHOOL_EVENTS ──
-      allow read: if isAuthenticated() && collection == 'school_events';
+      allow read: if isStaffMember() && collection == 'school_events';
       allow create: if collection == 'school_events'
         && isStaffMember()
         && request.resource.data.authorId == request.auth.uid;
@@ -233,14 +228,14 @@ service cloud.firestore {
       allow create, update, delete: if collection == 'school_events' && isStaffAdmin();
 
       // ── TAGS ──
-      allow read: if isAuthenticated() && collection == 'tags';
+      allow read: if isStaffMember() && collection == 'tags';
       allow create: if collection == 'tags' && isStaffMember();
-      allow update, delete: if isAuthenticated()
+      allow update, delete: if isStaffMember()
         && collection == 'tags'
         && isStaffAdmin();
 
       // ── EVENT_TEMPLATES ──
-      allow read: if isAuthenticated() && collection == 'event_templates';
+      allow read: if isStaffMember() && collection == 'event_templates';
       allow create: if collection == 'event_templates'
         && isStaffMember()
         && request.resource.data.createdBy == request.auth.uid;
@@ -268,7 +263,7 @@ service cloud.firestore {
     // 💬 【行政業務系統】行程留言（子集合）
     // ============================
     match /artifacts/{appId}/public/data/school_events/{eventId}/comments/{commentId} {
-      allow read: if isAuthenticated();
+      allow read: if isStaffMember();
       allow create: if isStaffMember()
         && request.resource.data.authorId == request.auth.uid;
       allow update: if isStaffMember()

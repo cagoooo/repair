@@ -189,9 +189,16 @@ describe('行政系統讀取', () => {
       await assertSucceeds(getDocs(list(teacher(), ...path)));
     }
   });
-  // PHASE-1：帳號密碼登入仍需匿名讀取
-  it('過渡期：匿名身分仍可讀名單與行程', async () => {
-    await assertSucceeds(getDocs(list(anonymous(), 'users')));
-    await assertSucceeds(getDocs(list(anonymous(), 'school_events')));
+  it('匿名、校外與停用帳號都不能讀；新同仁註冊前可先讀取', async () => {
+    for (const db of [anonymous(), outsider(), disabled()]) {
+      for (const path of [['users'], ['school_events'], ['tags'], ['event_templates'], ['reminders'], ['school_events', 'e1', 'comments']]) {
+        await assertFails(getDocs(list(db, ...path)));
+      }
+    }
+    await assertSucceeds(getDocs(list(google('new', `new${SCHOOL}`), 'users')));
+    await assertSucceeds(getDocs(list(legacyGmail(), 'users')));
+  });
+  it('不再接受寫入密碼欄位', async () => {
+    await assertFails(updateDoc(data(teacher(), 'users', 'teacher'), { password: 'x' }));
   });
 });
