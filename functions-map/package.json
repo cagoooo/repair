@@ -16,7 +16,7 @@
   },
   "overrides": {
     "google-gax": {
-      "rimraf": "^6.1.4"
+      "rimraf": "^6.1.5"
     }
   }
 }
