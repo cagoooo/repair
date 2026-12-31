@@ -1,0 +1,81 @@
+name: Deploy Firebase Rules
+
+# 只部署 Firestore／Storage 規則；Cloud Functions 仍需手動部署。
+# 以 Workload Identity Federation 登入，GitHub 不存放任何金鑰；
+# Google 端限定只有本 repo 的 main 分支可使用這個部署帳號。
+# smes-e1dc3 為共用專案：線上規則若被其他系統改過，會停下不覆蓋。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firestore.rules'
+      - 'storage.rules'
+      - 'scripts/deploy-rules.mjs'
+      - '.github/workflows/deploy-rules.yml'
+  workflow_dispatch:
+    inputs:
+      overwrite:
+        description: '線上規則被其他系統改過仍要覆蓋（確認已合併兩邊規則才勾選）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-rules
+  cancel-in-progress: false
+
+jobs:
+  test-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Firebase rules regression tests
+        run: npm run test:rules
+
+  deploy-rules:
+    needs: test-rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Google 登入（臨時憑證）
+        id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/626362737802/locations/global/workloadIdentityPools/github-actions/providers/repair
+          service_account: github-rules-deployer@smes-e1dc3.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+
+      - name: 部署並核對規則
+        run: node scripts/deploy-rules.mjs
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          OVERWRITE_RULES: ${{ inputs.overwrite || false }}

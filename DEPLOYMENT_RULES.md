@@ -48,6 +48,15 @@ usage/{uid}           → AI 客服系統
 
 ---
 
+#### 規則自動部署（GitHub Actions）
+
+推上 main 且 `firestore.rules` 或 `storage.rules` 有改動時，`.github/workflows/deploy-rules.yml` 會先跑規則測試，再發布並讀回線上內容核對。
+
+- 登入採 Workload Identity Federation，GitHub 不存放金鑰；只有本 repo 的 main 分支能使用部署帳號，該帳號只有 `roles/firebaserules.admin` 權限。
+- **共用保護**：線上規則若不是由本流程發布、內容也和本 repo 不同，代表其他系統改過，流程會停下不覆蓋。
+- 流程因此停下時：到 Firebase Console 複製線上規則，合併進本 repo 並推上 main，再到 Actions 手動執行「Deploy Firebase Rules」並勾選 `overwrite`。
+- Firestore 索引、Cloud Functions 與 `companion` 資料庫的規則不在自動流程內。
+
 ### 2. 部署 Cloud Functions
 
 ```bash
