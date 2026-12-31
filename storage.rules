@@ -51,6 +51,22 @@ service firebase.storage {
     }
 
     // ============================
+    // 📎 【行政業務系統】行程附件（cagoooo/staff）
+    // ============================
+    // 專案開放匿名登入，只檢查「有登入」等於對所有人開放，因此限驗證過的學校帳號。
+    match /attachments/{eventId}/{fileName} {
+      function isSchoolAccount() {
+        return request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.email.matches('.*@mail2\\.smes\\.tyc\\.edu\\.tw$');
+      }
+      allow get: if isSchoolAccount();
+      allow create: if isSchoolAccount()
+        && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if isSchoolAccount();
+    }
+
+    // ============================
     // 🚫 預設拒絕
     // ============================
     match /{allPaths=**} {

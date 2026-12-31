@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { getBytes, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 const PROJECT_ID = 'demo-repair';
@@ -152,5 +152,32 @@ describe('Storage 共用規則回歸', () => {
       new Uint8Array([1]),
       { contentType: 'image/png' }
     ));
+  });
+
+  it('行政系統附件只限驗證過的學校帳號，且須小於 10MB', async () => {
+    const path = 'attachments/event-1/event-1_1.pdf';
+    const pdf = { contentType: 'application/pdf' };
+    const email = 'staff@mail2.smes.tyc.edu.tw';
+    const staff = testEnv.authenticatedContext('staff', { email, email_verified: true }).storage(BUCKET);
+    const outsiders = [
+      testEnv.unauthenticatedContext(),
+      testEnv.authenticatedContext('anonymous'),
+      testEnv.authenticatedContext('unverified', { email, email_verified: false }),
+      testEnv.authenticatedContext('external', { email: 'a@example.com', email_verified: true })
+    ].map(context => context.storage(BUCKET));
+
+    await assertSucceeds(uploadBytes(ref(staff, path), new Uint8Array([1]), pdf));
+    await assertSucceeds(getBytes(ref(staff, path)));
+    await assertFails(uploadBytes(
+      ref(staff, 'attachments/event-1/too-large.pdf'),
+      new Uint8Array(10 * 1024 * 1024),
+      pdf
+    ));
+    for (const outsider of outsiders) {
+      await assertFails(uploadBytes(ref(outsider, 'attachments/event-1/x.pdf'), new Uint8Array([1]), pdf));
+      await assertFails(getBytes(ref(outsider, path)));
+      await assertFails(deleteObject(ref(outsider, path)));
+    }
+    await assertSucceeds(deleteObject(ref(staff, path)));
   });
 });
